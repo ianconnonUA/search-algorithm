@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Commerce Search</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+</head>
+<body>
+
+    <!-- Header / Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark-glass fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-gradient" href="#">
+                <i class="bi bi-lightning-charge-fill me-2"></i>SwiftSearch
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-ms-auto navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#">Categories</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="bi bi-cart3"></i> Cart</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero-section text-center d-flex align-items-center justify-content-center">
+        <div class="container">
+            <h1 class="display-3 fw-bolder mb-4 text-white">Find Your Perfect <span class="text-gradient">Gear</span></h1>
+            <p class="lead mb-5 text-light opacity-75">Lightning fast search using Trie data structure.</p>
+            
+            <div class="row justify-content-center">
+                <div class="col-md-8 col-lg-6">
+                    <div class="search-box p-2 bg-glass rounded-pill shadow-lg d-flex align-items-center">
+                        <i class="bi bi-search ms-3 text-muted fs-5"></i>
+                        <input type="text" id="searchInput" class="form-control border-0 bg-transparent shadow-none ms-2 text-white" placeholder="Search for 'tilla nike', 'air max'..." autocomplete="off">
+                        <button class="btn btn-primary rounded-pill px-4 fw-semibold d-none d-sm-block">Search</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Results Section -->
+    <section class="container py-5 min-vh-50">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold mb-0 text-white" id="resultsTitle">Featured Products</h2>
+            <span class="badge bg-secondary rounded-pill" id="resultsCount"></span>
+        </div>
+        
+        <div id="loadingIndicator" class="text-center d-none py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+
+        <div class="row g-4" id="resultsGrid">
+            <!-- Products will be dynamically inserted here -->
+            <div class="col-12 text-center text-muted py-5" id="emptyState">
+                <i class="bi bi-box-seam display-1 text-muted opacity-25 mb-3 d-block"></i>
+                <p>Start typing to search our catalog...</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white text-center py-4 mt-5 border-top border-secondary">
+        <div class="container">
+            <p class="mb-0 opacity-75">&copy; 2024 SwiftSearch. Built with Flask & Bootstrap.</p>
+        </div>
+    </footer>
+
+    <!-- Bootstrap Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Custom JS -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const searchInput = document.getElementById('searchInput');
+            const resultsGrid = document.getElementById('resultsGrid');
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const emptyState = document.getElementById('emptyState');
+            const resultsTitle = document.getElementById('resultsTitle');
+            const resultsCount = document.getElementById('resultsCount');
+
+            // Debounce function to limit API calls
+            let timeout = null;
+            
+            searchInput.addEventListener('input', (e) => {
+                const query = e.target.value.trim();
+                
+                clearTimeout(timeout);
+                
+                if (query.length === 0) {
+                    resultsGrid.innerHTML = '';
+                    resultsGrid.appendChild(emptyState);
+                    resultsTitle.textContent = 'Featured Products';
+                    resultsCount.textContent = '';
+                    return;
+                }
+
+                resultsGrid.innerHTML = '';
+                loadingIndicator.classList.remove('d-none');
+                
+                timeout = setTimeout(() => {
+                    fetchResults(query);
+                }, 300); // 300ms delay
+            });
+
+            async function fetchResults(query) {
+                try {
+                    const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+                    if (!response.ok) throw new Error('Network response was not ok');
+                    const products = await response.json();
+                    
+                    loadingIndicator.classList.add('d-none');
+                    renderProducts(products, query);
+                } catch (error) {
+                    console.error('Error fetching data:', error);
+                    loadingIndicator.classList.add('d-none');
+                    resultsGrid.innerHTML = `<div class="col-12 text-center text-danger py-5">Error loading results.</div>`;
+                }
+            }
+
+            function renderProducts(products, query) {
+                resultsGrid.innerHTML = '';
+                
+                if (products.length === 0) {
+                    resultsTitle.textContent = 'No results found';
+                    resultsCount.textContent = '0 items';
+                    resultsGrid.innerHTML = `
+                        <div class="col-12 text-center text-muted py-5">
+                            <i class="bi bi-search display-1 text-muted opacity-25 mb-3 d-block"></i>
+                            <p>No products match "${query}". Try different keywords.</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                resultsTitle.textContent = 'Search Results';
+                resultsCount.textContent = `${products.length} items`;
+
+                products.forEach(product => {
+                    const col = document.createElement('div');
+                    col.className = 'col-sm-6 col-md-4 col-lg-3 product-card-col';
+                    
+                    // Highlighting match in title
+                    const terms = query.toLowerCase().split(' ').filter(t => t);
+                    let highlightedName = product.name;
+                    // (Optional) Simple highlighting could go here, but omitted for simplicity
+
+                    col.innerHTML = `
+                        <a href="product/${encodeURIComponent(product.name)}" class="card h-100 bg-dark text-white border-secondary shadow-sm product-card transition-all" style="text-decoration: none;">
+                            <div class="card-body d-flex flex-column">
+                                <h6 class="card-title fw-semibold text-truncate-2 mb-2" title="${product.name}">${product.name}</h6>
+                            </div>
+                        </a>
+                    `;
+                    resultsGrid.appendChild(col);
+                });
+            }
+        });
+    </script>
+</body>
+</html>
